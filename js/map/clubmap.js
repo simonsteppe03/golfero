@@ -20,7 +20,8 @@ const HERE = new URL('.', import.meta.url);
 const HOLES = new URL('../../img/holes/', import.meta.url);
 const TEE_FALLBACK = ['yellow', 'white', 'onbekend', 'blue', 'black', 'red', 'orange'];
 const POOR_ACCURACY_M = 30;
-const MIN_ZOOM = 0.7;   // relative to "fitted to the screen width"
+const MIN_ZOOM = 0.6;   // relative to the default whole-hole view
+const TILT_DEG = 50;    // drawing plane tilt (0 = flat, top-down)
 const MAX_ZOOM = 6;
 const DASH = '—';
 const R = 6371008.8;
@@ -132,6 +133,7 @@ export async function createClubMap(container, options = {}) {
   root.innerHTML = `
     <div class="clm-view">
       <div class="clm-stage"><img class="clm-img" alt="" draggable="false" decoding="async"></div>
+      <div class="clm-sky"></div>
       <div class="clm-overlay"><div class="clm-acc" hidden></div><div class="clm-player" hidden><i></i></div></div>
     </div>
     <div class="clm-top">
@@ -154,7 +156,7 @@ export async function createClubMap(container, options = {}) {
     <div class="clm-attrib">Tekening © Golfclub Cleydael · afstanden © OpenStreetMap-bijdragers</div>`;
   container.appendChild(root);
   const $ = (s) => root.querySelector(s);
-  const view = $('.clm-view'), stage = $('.clm-stage'), img = $('.clm-img'), dot = $('.clm-player'), halo = $('.clm-acc'), msg = $('.clm-msg');
+  const view = $('.clm-view'), stage = $('.clm-stage'), img = $('.clm-img'), dot = $('.clm-player'), halo = $('.clm-acc'), msg = $('.clm-msg'), sky = $('.clm-sky');
 
   let destroyed = false, watchId = null, player = null, gpsStatus = 'searching', userMoved = false;
   let holeIdx = Math.max(0, Math.min(geo.holes.length - 1, (o.hole | 0) - 1));
@@ -224,42 +226,74 @@ export async function createClubMap(container, options = {}) {
     o.onDistances?.(d);
   }
 
-  // ---- camera ----
+  // ---- camera: the drawing lies on a tilted plane (looking from behind the tee towards the green) ----
+  // Two steps: (1) a flat 2D camera cam = { s, tx, ty } puts image px (x,y) on a "flat" plane
+  // F = (tx + s*x, ty + s*y) in view px; (2) a fixed tilt (rotateX TILT_DEG around the bottom edge of the
+  // view, perspective distance D) projects F to the screen. Pan/zoom work in flat coordinates.
   const viewSize = () => [view.clientWidth, view.clientHeight];
   const topSafe = () => $('.clm-top').getBoundingClientRect().bottom - view.getBoundingClientRect().top + 10;
   const bottomSafe = () => { const [, Hh] = viewSize(); const a = $('.clm-actions').getBoundingClientRect(), v = view.getBoundingClientRect(); return Math.min(Hh - 30, a.top - v.top - 8); };
+  const tilt = { cx: 0, yp: 0, k: 0, c: 1 };
+  function setTilt() {
+    const [W, Hh] = viewSize(), th = rad(TILT_DEG), D = Math.max(800, Hh * 1.5);
+    Object.assign(tilt, { cx: W / 2, yp: Hh, k: Math.sin(th) / D, c: Math.cos(th) });
+  }
+  /** flat (X,Y) -> screen [u, v, w] */
+  function flatToScreen(X, Y) { const dy = Y - tilt.yp, w = 1 - dy * tilt.k; return [tilt.cx + (X - tilt.cx) / w, tilt.yp + dy * tilt.c / w, w]; }
+  /** screen (u,v) -> flat [X, Y] */
+  function screenToFlat(u, v) { const a = v - tilt.yp, dy = a / (tilt.c + a * tilt.k), w = 1 - dy * tilt.k; return [tilt.cx + (u - tilt.cx) * w, tilt.yp + dy]; }
+  const imgToScreen = (c, x, y) => flatToScreen(c.tx + c.s * x, c.ty + c.s * y);
+  let fitS = 1, widthFit = 1;
   function clampCam(c) {
     if (!draw) return c;
     const [W, Hh] = viewSize();
-    c.s = Math.max(fit * MIN_ZOOM, Math.min(fit * MAX_ZOOM, c.s));
-    const w = draw.width * c.s, hgt = draw.height * c.s;
-    c.tx = w <= W ? (W - w) / 2 : Math.max(W - w, Math.min(0, c.tx));
-    const top = topSafe(), bottom = Hh - 16;
-    c.ty = hgt <= bottom - top ? top + (bottom - top - hgt) / 2 : Math.max(bottom - hgt, Math.min(top, c.ty));
+    c.s = Math.max(fitS * MIN_ZOOM, Math.min(widthFit * MAX_ZOOM, c.s));
+    // keep the drawing under the middle of the screen
+    const [Xc, Yc] = screenToFlat(W / 2, (topSafe() + Hh) / 2);
+    c.tx = Math.max(Xc - draw.width * c.s, Math.min(Xc, c.tx));
+    c.ty = Math.max(Yc - draw.height * c.s, Math.min(Yc, c.ty));
+    // never let the near edge come too close to the eye (w > 0.4)
+    c.ty = Math.min(c.ty, tilt.yp + 0.6 / tilt.k - draw.height * c.s);
     return c;
   }
   function apply() {
     if (destroyed) return;
-    stage.style.transform = `translate3d(${cam.tx}px, ${cam.ty}px, 0) scale(${cam.s})`;
+    const { s, tx, ty } = cam, { cx, yp, k, c } = tilt, t0 = ty - yp;
+    // CSS matrix3d (column-major): u = X'/W', v = Y'/W' for image px (x, y)
+    const m = [s, 0, 0, 0, -cx * s * k, (c - yp * k) * s, 0, -s * k, 0, 0, 1, 0, tx - cx * t0 * k, yp * (1 - t0 * k) + c * t0, 0, 1 - t0 * k];
+    stage.style.transform = `matrix3d(${m.join(',')})`;
     if (!player || !draw) { dot.hidden = halo.hidden = true; return; }
     const [x, y] = draw.toPx([player.lon, player.lat]);
-    const sx = cam.tx + x * cam.s, sy = cam.ty + y * cam.s;
+    const [sx, sy, w] = imgToScreen(cam, x, y);
+    if (!(w > 0.05)) { dot.hidden = halo.hidden = true; return; }
     dot.hidden = false; dot.style.transform = `translate(${sx - 12}px, ${sy - 12}px)`;
-    const r = Math.min(150, Math.max(0, player.accuracy || 0)) / draw.mPerPx * cam.s;
-    halo.hidden = r < 6;
-    halo.style.width = halo.style.height = `${2 * r}px`;
-    halo.style.transform = `translate(${sx - r}px, ${sy - r}px)`;
+    const r = Math.min(150, Math.max(0, player.accuracy || 0)) / draw.mPerPx * s; // flat px
+    const rx = r / w, ry = r * c / (w * w);
+    halo.hidden = rx < 6;
+    halo.style.width = `${2 * rx}px`; halo.style.height = `${2 * ry}px`;
+    halo.style.transform = `translate(${sx - rx}px, ${sy - ry}px)`;
   }
-  /** Fitted to the width; player + green together when they fit, else the player low on screen; no fix: tee end. */
+  /** Whole hole (tee, or the player when farther back, to the green) between the card and the buttons. */
   function defaultCam() {
-    const c = { s: fit, tx: 0, ty: 0 };
+    const c = { s: 1, tx: 0, ty: 0 };
     if (!draw) return c;
-    const top = topSafe(), bottom = bottomSafe(), h = H();
-    const greenTop = Math.min(...h.green.polygon.map((p) => draw.toPx(p)[1])) - 30;
-    const anchor = player && atHole() ? draw.toPx([player.lon, player.lat])[1] : draw.toPx(teeOf(h).pos)[1];
-    const span = anchor + 120 - greenTop, s = Math.min(fit, (bottom - top) / span);
-    if (s >= fit * MIN_ZOOM) { c.s = s; c.ty = top + ((bottom - top) - span * s) / 2 - greenTop * s; }
-    else c.ty = bottom - 110 - anchor * c.s;
+    const [W] = viewSize(), h = H();
+    const top = topSafe() + 24, bottom = bottomSafe();
+    const g = h.green.polygon.map((p) => draw.toPx(p)), tee = draw.toPx(teeOf(h).pos);
+    let near = tee;
+    if (player && atHole()) { const p = draw.toPx([player.lon, player.lat]); if (p[1] > near[1]) near = p; }
+    const yFar = Math.min(...g.map((p) => p[1])) - 25, yNear = near[1] + 70;
+    const xMid = (Math.min(near[0], ...g.map((p) => p[0])) + Math.max(near[0], ...g.map((p) => p[0]))) / 2;
+    const place = (s) => { // near edge on `bottom`, returns screen v of the far edge
+      const [, Yb] = screenToFlat(tilt.cx, bottom);
+      c.s = s; c.ty = Yb - s * yNear; c.tx = tilt.cx - s * xMid;
+      return imgToScreen(c, xMid, yFar)[1];
+    };
+    let lo = 0.02, hi = widthFit * 2.6;
+    if (place(hi) >= top) lo = hi;
+    else for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (place(m) >= top) lo = m; else hi = m; }
+    place(lo);
+    fitS = lo;
     return clampCam(c);
   }
   function moveTo(target, animate) {
@@ -268,7 +302,7 @@ export async function createClubMap(container, options = {}) {
     const from = { ...cam }, t0 = performance.now();
     const step = (now) => {
       if (destroyed) return;
-      const k = Math.min(1, (now - t0) / 350), e = 1 - (1 - k) ** 3;
+      const k = Math.min(1, (now - t0) / 300), e = 1 - (1 - k) ** 3;
       cam.s = from.s + (target.s - from.s) * e; cam.tx = from.tx + (target.tx - from.tx) * e; cam.ty = from.ty + (target.ty - from.ty) * e;
       apply(); if (k < 1) anim = requestAnimationFrame(step);
     };
@@ -277,11 +311,19 @@ export async function createClubMap(container, options = {}) {
   function setUserMoved(v) { userMoved = v; $('.clm-recenter').hidden = !v || !draw; }
   function showDefaultView({ animate = true } = {}) { setUserMoved(false); moveTo(defaultCam(), animate); }
   on($('.clm-recenter'), 'click', () => showDefaultView());
-  function zoomAt(sx, sy, s) { const ix = (sx - cam.tx) / cam.s, iy = (sy - cam.ty) / cam.s; return clampCam({ s, tx: sx - ix * s, ty: sy - iy * s }); }
+  /** zoom to flat scale s keeping the image point under screen (u,v) in place */
+  function zoomAt(u, v, s, from = cam) {
+    const [X, Y] = screenToFlat(u, v), ix = (X - from.tx) / from.s, iy = (Y - from.ty) / from.s;
+    return clampCam({ s, tx: X - ix * s, ty: Y - iy * s });
+  }
   function layout() {
-    if (!draw || destroyed) return;
-    fit = viewSize()[0] / draw.width || 1;
-    if (!userMoved) Object.assign(cam, defaultCam()); else clampCam(cam);
+    if (destroyed) return;
+    sky.style.height = `${Math.max(0, topSafe() + 40)}px`;
+    if (!draw) return;
+    setTilt();
+    widthFit = viewSize()[0] / draw.width || 1;
+    const d = defaultCam();
+    if (!userMoved) Object.assign(cam, d); else clampCam(cam);
     apply();
   }
   if ('ResizeObserver' in window) { const ro = new ResizeObserver(() => layout()); ro.observe(root); cleanups.push(() => ro.disconnect()); }
@@ -299,22 +341,24 @@ export async function createClubMap(container, options = {}) {
     if (pts.size === 1) { downXY = local(e); moved = false; }
     if (pts.size === 2) {
       const [a, b] = [...pts.values()];
-      pinch = { d0: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, m0: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], cam0: { ...cam } };
+      const [fa, fb] = [a, b].map((p) => screenToFlat(p[0], p[1]));
+      pinch = { d0: Math.hypot(fa[0] - fb[0], fa[1] - fb[1]) || 1, m0: [(fa[0] + fb[0]) / 2, (fa[1] + fb[1]) / 2], cam0: { ...cam } };
     }
   });
   on(view, 'pointermove', (e) => {
     if (!pts.has(e.pointerId)) return;
     const prev = pts.get(e.pointerId), cur = local(e); pts.set(e.pointerId, cur);
-    if (pts.size >= 2 && pinch) {
-      const [a, b] = [...pts.values()];
+    if (pts.size >= 2 && pinch) { // pinch in flat (untilted) coordinates
+      const [a, b] = [...pts.values()].map((p) => screenToFlat(p[0], p[1]));
       const d = Math.hypot(a[0] - b[0], a[1] - b[1]), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], c0 = pinch.cam0;
-      const s = Math.max(fit * MIN_ZOOM, Math.min(fit * MAX_ZOOM, c0.s * d / pinch.d0));
+      const s = Math.max(fitS * MIN_ZOOM, Math.min(widthFit * MAX_ZOOM, c0.s * d / pinch.d0));
       const ix = (pinch.m0[0] - c0.tx) / c0.s, iy = (pinch.m0[1] - c0.ty) / c0.s;
       Object.assign(cam, clampCam({ s, tx: m[0] - ix * s, ty: m[1] - iy * s })); moved = true; setUserMoved(true); apply();
     } else if (pts.size === 1) {
       if (Math.hypot(cur[0] - downXY[0], cur[1] - downXY[1]) > 6) moved = true;
       if (!moved) return;
-      Object.assign(cam, clampCam({ s: cam.s, tx: cam.tx + cur[0] - prev[0], ty: cam.ty + cur[1] - prev[1] })); setUserMoved(true); apply();
+      const f0 = screenToFlat(prev[0], prev[1]), f1 = screenToFlat(cur[0], cur[1]);
+      Object.assign(cam, clampCam({ s: cam.s, tx: cam.tx + f1[0] - f0[0], ty: cam.ty + f1[1] - f0[1] })); setUserMoved(true); apply();
     }
   });
   const up = (e) => {
@@ -325,7 +369,7 @@ export async function createClubMap(container, options = {}) {
       const now = performance.now();
       if (now - lastTap < 320 && Math.hypot(p[0] - lastTapXY[0], p[1] - lastTapXY[1]) < 30) {
         lastTap = 0;
-        if (cam.s < fit * 1.6) { setUserMoved(true); moveTo(zoomAt(p[0], p[1], fit * 2.5), true); } else showDefaultView();
+        if (cam.s < fitS * 1.4) { setUserMoved(true); moveTo(zoomAt(p[0], p[1], fitS * 1.8), true); } else showDefaultView();
       } else { lastTap = now; lastTapXY = p; }
     }
   };
@@ -391,8 +435,8 @@ export async function createClubMap(container, options = {}) {
     renderHud();
     const first = !hadFix && !!player; if (player) hadFix = true;
     if (draw && !userMoved && player && atHole()) {
-      const [x, y] = draw.toPx([player.lon, player.lat]), [W, Hh] = viewSize();
-      const sx = cam.tx + x * cam.s, sy = cam.ty + y * cam.s;
+      const [x, y] = draw.toPx([player.lon, player.lat]), [W] = viewSize();
+      const [sx, sy] = imgToScreen(cam, x, y);
       if (first || sx < 20 || sx > W - 20 || sy < topSafe() || sy > bottomSafe()) { moveTo(defaultCam(), !first); return; }
     }
     apply();

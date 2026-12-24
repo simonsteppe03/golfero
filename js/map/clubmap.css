@@ -15,6 +15,11 @@
 .clm-img { display: block; pointer-events: none; -webkit-user-drag: none; transition: opacity .2s; }
 .clm-loading .clm-img, .clm-nodrawing .clm-img { opacity: 0; }
 .clm-overlay { position: absolute; inset: 0; pointer-events: none; }
+/* soft ivory "sky" behind the top card, so the far (tilted) edge of the drawing fades out */
+.clm-sky {
+  position: absolute; left: 0; right: 0; top: 0; height: 240px; pointer-events: none;
+  background: linear-gradient(to bottom, #F6F2E9 0, #F6F2E9 calc(100% - 64px), rgba(246, 242, 233, 0) 100%);
+}
 .clm-acc { position: absolute; left: 0; top: 0; box-sizing: border-box; border-radius: 50%; background: rgba(47, 128, 237, .18); border: 1.5px solid rgba(141, 184, 245, .9); }
 .clm-acc[hidden], .clm-player[hidden] { display: none; }
 .clm-player { position: absolute; left: 0; top: 0; width: 24px; height: 24px; }
