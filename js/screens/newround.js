@@ -129,8 +129,10 @@ export function render(ctx) {
   const v = ctx.view;
   if (!v.players) v.players = { pol: true, lili: true };
   if (!v.part) v.part = 'all';
-  const course = v.courseId ? store.getCourse(v.courseId) : null;
-  if (v.courseId && !course) v.courseId = null; // course deleted meanwhile
+  // Only Cleydael is played: without a (valid) course, fall back to Cleydael.
+  // renderStep1 (course choice) stays in the code but is no longer used.
+  let course = v.courseId ? store.getCourse(v.courseId) : null;
+  if (!course && BUILTIN_COURSES[0]) { course = BUILTIN_COURSES[0]; v.courseId = course.id; }
   return course ? renderStep2(ctx, course) : renderStep1();
 }
 
@@ -146,13 +148,7 @@ function holesForPart(course, part) {
 }
 
 export const actions = {
-  back: ctx => {
-    if (ctx.view.courseId) {
-      ctx.go({ ...ctx.view, courseId: null, part: 'all' });
-    } else {
-      ctx.go({ name: 'home' });
-    }
-  },
+  back: ctx => ctx.go({ name: 'home' }),
   'pick-course': (ctx, d) => {
     if (!store.getCourse(d.id)) return;
     ctx.go({ ...ctx.view, courseId: d.id, part: 'all' });

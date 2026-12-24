@@ -1,0 +1,20 @@
+{
+ "format": "Float32 little-endian, row-major, nz rows x nx cols; row r is z = zmin + r*step (row 0 = north), col c is x = xmin + c*step (col 0 = west). Value = height in m above base_m_TAW (use directly as world y).",
+ "nx": 559,
+ "nz": 465,
+ "step": 2.5,
+ "xmin": -838.114,
+ "xmax": 556.886,
+ "zmin": -663.444,
+ "zmax": 496.556,
+ "base_m_TAW": 4.0,
+ "minH": 0.22037845849990845,
+ "maxH": 15.7398099899292,
+ "origin": {
+  "lat": 51.141,
+  "lon": 4.36
+ },
+ "kx_m_per_deg_lon": 69842.83567516973,
+ "kz_m_per_deg_lat": 110574,
+ "source": "Digitaal Hoogtemodel Vlaanderen II DTM 1 m (Digitaal Vlaanderen WCS, EPSG:4258), box-smoothed, bilinear resampled; open data (Modellicentie Gratis Hergebruik)"
+}

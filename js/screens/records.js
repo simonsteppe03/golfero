@@ -53,17 +53,17 @@ function personalSection(rounds) {
 }
 
 function honoursSection(rounds) {
-  const list = stats.honours(rounds);
+  const list = stats.seasonHonours(rounds);
   if (!list.length) return '';
-  const thisYear = new Date().getFullYear();
-  // Row: year (+ small "tot nu toe") on the left, champion (crown + name) or "Gelijke stand" on the right.
+  const nowKey = stats.seasonOfDate(new Date()).key;
+  // Row: season (+ small "tot nu toe") on the left, winner (cathedral + name) or "Gelijke stand" on the right.
   const rows = list.map(h => {
     const left =
-      `<span class="hon-year"><span>Kampioen ${h.year}</span>` +
-      (h.year === thisYear ? `<span class="hon-sofar">tot nu toe</span>` : '') +
+      `<span class="hon-year"><span>${esc(h.season.title)}</span>` +
+      (h.season.key === nowKey ? `<span class="hon-sofar">tot nu toe</span>` : '') +
       `</span>`;
     const right = h.champion
-      ? `<span class="hon-name"><span class="hon-crown">${icon('crown')}</span>${esc(store.playerName(h.champion))}</span>`
+      ? `<span class="hon-name"><span class="hon-crown">${icon('cathedral')}</span>${esc(store.playerName(h.champion))}</span>`
       : `<span class="hon-name hon-tie">Gelijke stand</span>`;
     return `<li class="hon-row">${left}${right}</li>`;
   }).join('');

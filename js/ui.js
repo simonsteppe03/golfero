@@ -26,6 +26,7 @@ const ICONS = {
   check: svg('<path d="M20 6L9 17l-5-5"/>'),
   pin: svg('<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>'),
   crown: svg('<path d="M3.5 8.5l4.3 3.9L12 5.5l4.2 6.9 4.3-3.9-1.8 9.5H5.3z" fill="currentColor" fill-opacity=".16"/><path d="M5.5 20.5h13"/><circle cx="3.5" cy="8.5" r=".6" fill="currentColor"/><circle cx="12" cy="5.5" r=".6" fill="currentColor"/><circle cx="20.5" cy="8.5" r=".6" fill="currentColor"/>'),
+  cathedral: svg('<path d="M8 21v-8.5l4-4 4 4V21z" fill="currentColor" fill-opacity=".16"/><path d="M3.5 21V9.5L5.5 3.5l2 6V21M16.5 21V9.5l2-6 2 6V21M7.5 12.5l4.5-4.5 4.5 4.5M2.5 21h19"/><circle cx="12" cy="13.5" r="1.6"/><path d="M10.6 21v-2.4a1.4 1.4 0 0 1 2.8 0V21M5.5 13v2M18.5 13v2"/>'),
   map: svg('<path d="M9 4.5L3.5 6.5v13L9 17.5l6 2 5.5-2v-13L15 6.5z"/><path d="M9 4.5v13M15 6.5v13"/>'),
   card: svg('<rect x="4" y="3.5" width="16" height="17" rx="2.5"/><path d="M8 8.5h8M8 12h8M8 15.5h5"/>'),
   medal: svg('<circle cx="12" cy="14.5" r="5.5"/><path d="M8.5 10L6 3.5h4l2 4.5 2-4.5h4L15.5 10"/>'),

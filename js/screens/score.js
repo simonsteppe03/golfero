@@ -21,17 +21,40 @@ import { renderScorecard } from '../scorecard.js';
 
 const MAP_COURSE_ID = 'cleydael';
 let mapSession = null;           // { layer, hole, current: Promise<map>|null, busy } while open
-// Last chosen map view ('drawing' | 'satellite'), remembered across app restarts (own localStorage key,
+// Last chosen map view ('drawing' | 'satellite' | '3d'), remembered across app restarts (own localStorage key,
 // separate from the game state). Default: the club drawing.
 const MAP_VIEW_KEY = 'golfero.mapView';
 let preferredView = (() => {
-  try { return localStorage.getItem(MAP_VIEW_KEY) === 'satellite' ? 'satellite' : 'drawing'; } catch (e) { return 'drawing'; }
+  try { const v = localStorage.getItem(MAP_VIEW_KEY); return v === 'satellite' || v === '3d' ? v : 'drawing'; } catch (e) { return 'drawing'; }
 })();
 function rememberMapView(kind) {
   preferredView = kind;
   try { localStorage.setItem(MAP_VIEW_KEY, kind); } catch (e) { /* ignore: in-memory fallback */ }
 }
 let holesPrefetchSent = false;   // ask the service worker once per session to cache all drawings
+let worldPrefetchSent = false;   // same for the 3D world, only after 3D was opened (not on mobile data when detectable)
+let webglOk = null;              // the 3D option is hidden when WebGL is unavailable
+let openingMap = false;
+const MAP_VIEWS = [['drawing', 'Tekening'], ['satellite', 'Satelliet'], ['3d', '3D']];
+
+function requestWorldPrefetch() {
+  if (worldPrefetchSent) return;
+  try {
+    const conn = navigator.connection;
+    if (conn && (conn.saveData || conn.type === 'cellular')) return; // try again next time
+    const c = navigator.serviceWorker && navigator.serviceWorker.controller;
+    if (c) { c.postMessage('golfero-prefetch-world3d'); worldPrefetchSent = true; }
+  } catch (e) { /* ignore */ }
+}
+
+/** The 3-way switch under the map ("Tekening · Satelliet · 3D"); highlights `kind`. */
+function renderMapSwitch(sess, kind) {
+  for (const b of sess.switchEl.querySelectorAll('button')) {
+    const on = b.dataset.view === kind;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
+}
 
 function canShowMap(round, edit) {
   return !edit && !!round && round.courseId === MAP_COURSE_ID;
@@ -57,36 +80,51 @@ async function showMapView(sess, kind) {
     try { const m = await old; if (m && typeof m.destroy === 'function') m.destroy(); } catch (e) { /* ignore */ }
   }
   if (mapSession !== sess) return true; // closed meanwhile (closeCourseMap cleans up)
-  sess.layer.innerHTML = '';
+  sess.stage.innerHTML = '';
   try {
     const course = store.getCourse(MAP_COURSE_ID);
     const scorecard = course ? course.holes : undefined;
     if (kind === 'satellite') {
       const [mod, geoMod] = await Promise.all([import('../map/coursemap.js'), import('../map/cleydael-geo.js')]);
       if (mapSession !== sess) return true;
-      sess.current = mod.createCourseMap(sess.layer, {
+      sess.current = mod.createCourseMap(sess.stage, {
         geo: geoMod.CLEYDAEL_GEO,
         hole: sess.hole,
         scorecard,
         gps: true,
-        onBack: () => closeCourseMap(),
-        onDrawing: () => switchMapView(sess, 'drawing')
+        onBack: () => closeCourseMap()
       });
-    } else {
-      const mod = await import('../map/clubmap.js');
+    } else if (kind === '3d') {
+      const mod = await import('../map/world3dview.js');
       if (mapSession !== sess) return true;
-      sess.current = mod.createClubMap(sess.layer, {
+      const view = mod.create3DView(sess.stage, {
         hole: sess.hole,
         scorecard,
         gps: true,
         onBack: () => closeCourseMap(),
-        onSatellite: () => switchMapView(sess, 'satellite')
+        onError: () => {
+          // 'error' from the world, or no 'ready' in time: calmly back to the drawing
+          if (mapSession !== sess || sess.current !== view) return;
+          showToast('De 3D-kaart kon niet laden.');
+          switchMapView(sess, 'drawing');
+        }
+      });
+      sess.current = view;
+    } else {
+      const mod = await import('../map/clubmap.js');
+      if (mapSession !== sess) return true;
+      sess.current = mod.createClubMap(sess.stage, {
+        hole: sess.hole,
+        scorecard,
+        gps: true,
+        onBack: () => closeCourseMap()
       });
     }
     await sess.current;
     if (mapSession !== sess) return true;
     rememberMapView(kind);
     requestHolesPrefetch(); // also when satellite is the remembered view, so drawings work offline too
+    if (kind === '3d') requestWorldPrefetch();
     return true;
   } catch (e) {
     console.error(e);
@@ -96,6 +134,8 @@ async function showMapView(sess, kind) {
 
 async function switchMapView(sess, kind) {
   if (mapSession !== sess) return;
+  if (kind === '3d' && webglOk === false) kind = 'drawing';
+  renderMapSwitch(sess, kind); // immediate feedback, also for queued taps
   if (sess.busy) { sess.pending = kind; return; } // remember the tap; applied when the current switch ends
   sess.busy = true;
   let ok = await showMapView(sess, kind);
@@ -109,6 +149,7 @@ async function switchMapView(sess, kind) {
   }
   sess.pending = null;
   sess.busy = false;
+  if (mapSession === sess && sess.kind) renderMapSwitch(sess, sess.kind);
   if (!ok && mapSession === sess) {
     closeCourseMap();
     showToast('De kaart kon niet laden.');
@@ -116,11 +157,25 @@ async function switchMapView(sess, kind) {
 }
 
 async function openCourseMap(holeNumber) {
-  if (mapSession) return; // ignore taps while a map is open or opening
+  if (mapSession || openingMap) return; // ignore taps while a map is open or opening
+  openingMap = true;
+  try {
+    if (webglOk === null) {
+      try { const m = await import('../map/world3dview.js'); webglOk = m.webglSupported(); } catch (e) { webglOk = false; }
+    }
+  } finally { openingMap = false; }
+  if (mapSession) return;
   const layer = document.createElement('div');
   layer.className = 'map-layer';
+  layer.innerHTML = '<div class="map-stage"></div><div class="map-switch" role="group" aria-label="Kaartweergave">' +
+    MAP_VIEWS.filter(([k]) => k !== '3d' || webglOk).map(([k, label]) =>
+      `<button type="button" data-view="${k}" aria-pressed="false">${label}</button>`).join('') + '</div>';
   document.body.appendChild(layer);
-  const sess = { layer, hole: holeNumber, current: null, busy: false };
+  const sess = { layer, stage: layer.querySelector('.map-stage'), switchEl: layer.querySelector('.map-switch'), hole: holeNumber, current: null, busy: false };
+  sess.switchEl.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-view]');
+    if (b) switchMapView(sess, b.dataset.view);
+  });
   mapSession = sess;
   await switchMapView(sess, preferredView);
 }

@@ -20,9 +20,9 @@ function activeCard(round) {
 }
 
 function championCard(rounds) {
-  const year = new Date().getFullYear();
+  const season = stats.seasonOfDate(new Date());
   const anyMatch = stats.matchesChrono(rounds).length > 0;
-  const label = `<p class="champ-label">Kampioen ${year}</p>`;
+  const label = `<p class="champ-label">${esc(season.title)}</p>`;
 
   if (!anyMatch) {
     return `
@@ -32,7 +32,7 @@ function championCard(rounds) {
       </section>`;
   }
 
-  const s = stats.yearStanding(rounds, year);
+  const s = stats.seasonStanding(rounds, season.key);
   const lead = stats.leader(s);
   const streak = stats.currentStreak(rounds);
   const pol = esc(store.playerName('pol'));
@@ -42,7 +42,7 @@ function championCard(rounds) {
     <section class="card champ">
       ${label}
       ${lead
-        ? `<div class="champ-crown">${icon('crown')}</div><p class="champ-name">${esc(store.playerName(lead))}</p>`
+        ? `<div class="champ-crown">${icon('cathedral')}</div><p class="champ-name">${esc(store.playerName(lead))}</p>`
         : `<p class="champ-name champ-tie">Gelijke stand</p>`}
       <p class="champ-score">
         <span class="cs-name">${pol}</span>
@@ -108,6 +108,8 @@ export const actions = {
       const ok = await askAboutActiveRound(ctx);
       if (!ok) return;
     }
-    ctx.go({ name: 'new', courseId: null, part: 'all', players: { pol: true, lili: true } });
+    // They only play Cleydael: go straight to holes + players (no course choice).
+    const home = homeCourse();
+    ctx.go({ name: 'new', courseId: home ? home.id : null, part: 'all', players: { pol: true, lili: true } });
   }
 };

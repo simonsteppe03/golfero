@@ -842,3 +842,24 @@ input, select, textarea { font: inherit; font-size: max(16px, 1rem); }
     transition-duration: .001ms !important;
   }
 }
+
+/* Course map: map views share one stage; a calm 3-way switch sits below ("Tekening · Satelliet · 3D"). */
+.map-layer { --map-switch-h: calc(76px + env(safe-area-inset-bottom, 0px)); }
+.map-stage { position: absolute; left: 0; right: 0; top: 0; bottom: var(--map-switch-h); overflow: hidden; }
+.map-switch {
+  position: absolute; left: 0; right: 0; bottom: 0; height: var(--map-switch-h); box-sizing: border-box;
+  padding: 12px 12px calc(12px + env(safe-area-inset-bottom, 0px));
+  display: flex; gap: 0; background: #F6F2E9; border-top: 1px solid rgba(28, 43, 75, .12);
+}
+.map-switch button {
+  flex: 1; min-height: 52px; margin: 0; border: 2px solid #1C2B4B; border-left-width: 0; background: #FFFFFF; color: #1C2B4B;
+  font: inherit; font-size: 18px; font-weight: 700; cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.map-switch button:first-child { border-left-width: 2px; border-radius: 14px 0 0 14px; }
+.map-switch button:last-child { border-radius: 0 14px 14px 0; }
+.map-switch button.on { background: #1C2B4B; color: #F6F2E9; }
+.map-switch button:not(.on):active { background: #E6DFCF; }
+/* inside the stage the bottom safe area is handled by the switch */
+.map-stage .cm-actions, .map-stage .clm-actions { bottom: 16px; }
+.map-stage .cm-attrib, .map-stage .clm-attrib { bottom: 2px; }
+.map-stage .cm-skip { bottom: 20px; }

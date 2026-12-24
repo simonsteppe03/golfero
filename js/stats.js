@@ -144,6 +144,50 @@ export function yearStanding(rounds, year) {
   return standing(matchesChrono(rounds).filter(m => yearOf(m) === year));
 }
 
+// Seasons (meteorological): lente mrt–mei, zomer jun–aug, herfst sep–nov,
+// winter dec–feb (december belongs to the winter of the following months).
+// key = startYear * 4 + index, so keys sort chronologically.
+const SEASON_NAMES = ['Lente', 'Zomer', 'Herfst', 'Winter'];
+
+/** Season of a date (Date | ms | ISO): { key, idx, year, name, title }. */
+export function seasonOfDate(d) {
+  const dt = d instanceof Date ? d : new Date(typeof d === 'number' ? d : time(d));
+  const m = dt.getMonth();
+  let y = dt.getFullYear();
+  let idx;
+  if (m >= 2 && m <= 4) idx = 0;
+  else if (m >= 5 && m <= 7) idx = 1;
+  else if (m >= 8 && m <= 10) idx = 2;
+  else { idx = 3; if (m <= 1) y -= 1; }
+  const yearLabel = idx === 3 ? `${y}–${String(y + 1).slice(-2)}` : String(y);
+  const name = SEASON_NAMES[idx];
+  return { key: y * 4 + idx, idx, year: y, name, title: `${name}kathedraal ${yearLabel}` };
+}
+
+export function seasonOf(round) {
+  return seasonOfDate(time(round.startedAt));
+}
+
+export function seasonStanding(rounds, key) {
+  return standing(matchesChrono(rounds).filter(m => seasonOf(m).key === key));
+}
+
+/** Honours per season: [{ season, standing, champion }] newest first, only seasons with matches. */
+export function seasonHonours(rounds) {
+  const byKey = new Map();
+  for (const m of matchesChrono(rounds)) {
+    const s = seasonOf(m);
+    if (!byKey.has(s.key)) byKey.set(s.key, { season: s, list: [] });
+    byKey.get(s.key).list.push(m);
+  }
+  return [...byKey.values()]
+    .sort((a, b) => b.season.key - a.season.key)
+    .map(({ season, list }) => {
+      const s = standing(list);
+      return { season, standing: s, champion: leader(s) };
+    });
+}
+
 /** Current winning streak over all years: { pid, count } or null. A draw breaks it. */
 export function currentStreak(rounds) {
   const ms = matchesChrono(rounds);
@@ -379,13 +423,13 @@ export function roundHighlights(rounds, roundId) {
     if (!earlier) out.push({ type: 'firstBirdie', pid });
   }
 
-  // Takes the lead in this year's standing.
+  // Takes the lead in this season's standing.
   if (isMatch(r)) {
     const w = matchWinner(r);
     if (w) {
-      const y = yearOf(r);
-      const before = leader(yearStanding(others, y));
-      const after = leader(yearStanding(list, y));
+      const k = seasonOf(r).key;
+      const before = leader(seasonStanding(others, k));
+      const after = leader(seasonStanding(list, k));
       if (after === w && before !== w) out.push({ type: 'takesLead', pid: w });
     }
   }

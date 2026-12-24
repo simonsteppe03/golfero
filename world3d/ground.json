@@ -1,0 +1,94 @@
+{
+ "origin": {
+  "lat": 51.141,
+  "lon": 4.36
+ },
+ "kx_m_per_deg_lon": 69842.83567516973,
+ "kz_m_per_deg_lat": 110574.0,
+ "bbox": {
+  "latMin": 51.1365,
+  "latMax": 51.147,
+  "lonMin": 4.348,
+  "lonMax": 4.368
+ },
+ "world": {
+  "xMin": -838.1140281020685,
+  "xMax": 559.2859718979314,
+  "zMin": -663.4440000000252,
+  "zMax": 498.1559999999747
+ },
+ "mPerPx": 0.3,
+ "grid": [
+  2,
+  2
+ ],
+ "tilePx": [
+  2329,
+  1936
+ ],
+ "note": "tile i = column west->east (x+), j = row north->south (z+). Image row 0 = north edge (zMin). u = (x - xMin)/(xMax-xMin), v = (z - zMin)/(zMax-zMin) with v measured down the image; for three.js textures (flipY=true) use uv.y = 1 - v. Tiles extend slightly past the bbox on E/S edge.",
+ "preview": {
+  "file": "ground-preview.jpg",
+  "mPerPx": 1.0,
+  "xMin": -838.1140281020685,
+  "zMin": -663.4440000000252
+ },
+ "tiles": [
+  {
+   "i": 0,
+   "j": 0,
+   "file": "ground/tile_0_0.webp",
+   "fileJpg": "ground/tile_0_0.jpg",
+   "px": [
+    2329,
+    1936
+   ],
+   "xMin": -838.1140281020685,
+   "xMax": -139.41402810206853,
+   "zMin": -663.4440000000252,
+   "zMax": -82.64400000002524
+  },
+  {
+   "i": 1,
+   "j": 0,
+   "file": "ground/tile_1_0.webp",
+   "fileJpg": "ground/tile_1_0.jpg",
+   "px": [
+    2329,
+    1936
+   ],
+   "xMin": -139.41402810206853,
+   "xMax": 559.2859718979314,
+   "zMin": -663.4440000000252,
+   "zMax": -82.64400000002524
+  },
+  {
+   "i": 0,
+   "j": 1,
+   "file": "ground/tile_0_1.webp",
+   "fileJpg": "ground/tile_0_1.jpg",
+   "px": [
+    2329,
+    1936
+   ],
+   "xMin": -838.1140281020685,
+   "xMax": -139.41402810206853,
+   "zMin": -82.64400000002524,
+   "zMax": 498.1559999999747
+  },
+  {
+   "i": 1,
+   "j": 1,
+   "file": "ground/tile_1_1.webp",
+   "fileJpg": "ground/tile_1_1.jpg",
+   "px": [
+    2329,
+    1936
+   ],
+   "xMin": -139.41402810206853,
+   "xMax": 559.2859718979314,
+   "zMin": -82.64400000002524,
+   "zMax": 498.1559999999747
+  }
+ ]
+}

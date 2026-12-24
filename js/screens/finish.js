@@ -16,7 +16,7 @@ function highlightText(h, round) {
   const name = store.playerName(h.pid);
   if (h.type === 'courseRecord') return `Nieuw baanrecord voor ${name}: ${h.total}`;
   if (h.type === 'firstBirdie') return `Eerste birdie ooit voor ${name}`;
-  if (h.type === 'takesLead') return `${name} neemt de leiding in het klassement`;
+  if (h.type === 'takesLead') return `${name} neemt de leiding voor de ${stats.seasonOf(round).name.toLowerCase()}kathedraal`;
   return '';
 }
 

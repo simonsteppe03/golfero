@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#1C2B4B">
+<title>Golfero · Cleydael in 3D (experiment)</title>
+<style>
+  :root { --navy:#1C2B4B; --ivory:#F6F2E9; --brass:#B38A3B; }
+  html, body { margin:0; height:100%; background:#dfe4dc; overflow:hidden; overscroll-behavior:none;
+    font-family:-apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing:antialiased; -webkit-tap-highlight-color:transparent; }
+  #c { position:fixed; inset:0; width:100%; height:100%; display:block; touch-action:none; }
+  .card { position:fixed; left:max(14px, env(safe-area-inset-left)); top:calc(12px + env(safe-area-inset-top));
+    background:rgba(246,242,233,.94); color:var(--navy); border-radius:14px; padding:10px 14px 9px;
+    box-shadow:0 6px 18px rgba(28,43,75,.18); border-left:4px solid var(--brass); }
+  .card .t { font-size:19px; font-weight:700; white-space:nowrap; }
+  .card .t .dot { color:var(--brass); padding:0 4px; font-weight:800; }
+  .card .s { font-size:12.5px; color:rgba(28,43,75,.72); margin-top:2px; white-space:nowrap; }
+  .bar { position:fixed; left:0; right:0; bottom:calc(10px + env(safe-area-inset-bottom)); display:flex; flex-direction:column; gap:10px; align-items:center; }
+  .holes { display:flex; gap:8px; overflow-x:auto; max-width:100%; padding:4px 14px; scrollbar-width:none; -webkit-overflow-scrolling:touch; }
+  .holes::-webkit-scrollbar { display:none; }
+  .holes button { flex:0 0 auto; width:46px; height:46px; border-radius:12px; border:1.5px solid rgba(28,43,75,.18);
+    background:rgba(246,242,233,.95); color:var(--navy); font:inherit; font-size:18px; font-weight:700; }
+  .holes button.on { background:var(--navy); color:var(--ivory); border-color:var(--brass); }
+  .holes button.all { width:auto; padding:0 14px; font-size:16px; }
+  .btn { border-radius:999px; background:var(--navy); color:var(--ivory); font:inherit; font-size:18px; font-weight:650;
+    padding:13px 28px 13px 22px; display:flex; align-items:center; gap:10px; box-shadow:0 8px 22px rgba(28,43,75,.35); border:1.5px solid rgba(179,138,59,.85); }
+  .btn svg { width:20px; height:20px; }
+  .btn.busy { opacity:.7; }
+  .attr { position:fixed; right:8px; top:calc(8px + env(safe-area-inset-top)); font-size:9.5px; color:rgba(28,43,75,.62);
+    background:rgba(246,242,233,.55); padding:1px 5px; border-radius:4px; pointer-events:none; }
+  body.embed .card, body.embed .bar { display:none; }
+  body.embed .attr { top:auto; right:auto; left:6px; bottom:4px; }
+  @media (orientation: landscape) and (max-height: 500px) {
+    .bar { flex-direction:row; justify-content:space-between; padding:0 12px; box-sizing:border-box; }
+    .holes { max-width:calc(100% - 170px); }
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="card"><div class="t" id="title">Cleydael</div><div class="s" id="sub">laden…</div></div>
+<div class="attr">© OpenStreetMap · DHM Vlaanderen · tekening Cleydael</div>
+<div class="bar">
+  <div class="holes" id="holes"></div>
+  <button class="btn" id="fly" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17c4-1 6-6 9-9s6-3 9-3"/><path d="M17 5h4v4"/></svg>Vlucht</button>
+</div>
+<script type="module" src="./world.js"></script>
+</body>
+</html>

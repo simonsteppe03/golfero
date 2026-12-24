@@ -481,3 +481,4 @@ export function pointAlongHole(hole, meters, lateral = 0, tee = 'yellow') {
   path.push(g);
   return pointAlong(path, meters, lateral);
 }
+export { lineThroughPolygon, lineLength }; // shared with world3dview.js
