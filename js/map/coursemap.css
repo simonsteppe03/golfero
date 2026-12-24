@@ -69,6 +69,16 @@
 .cm-pill[hidden] { display: none; }
 .cm-recenter { margin-left: auto; }
 
+/* Golfero: "Tekening" pill bottom-left (same spot/style as the club map's "Satelliet" pill).
+   "Vlucht" then moves up, directly above it; "Hole tonen" stays bottom-right. */
+.cm-drawing-wrap {
+  position: absolute; z-index: 3; left: 10px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 30px);
+  pointer-events: none;
+}
+.cm-drawing-wrap[hidden], .cm-flying .cm-drawing-wrap { display: none; }
+.cm-has-drawing .cm-fly { position: absolute; left: 0; bottom: 58px; }
+
 .cm-skip {
   position: absolute; z-index: 3; left: 50%; transform: translateX(-50%);
   bottom: calc(env(safe-area-inset-bottom, 0px) + 34px);

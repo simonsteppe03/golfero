@@ -130,9 +130,11 @@ const DEFAULTS = {
   onBack: null,          // () => void — shows the "Terug" button when given
   onDistances: null,     // (DistanceInfo) => void, see getDistances()
   onGpsError: null,      // (GeolocationPositionError) => void
+  onDrawing: null,       // () => void — shows the "Tekening" pill (bottom-left) when given (Golfero)
 };
 
 const ICON_FLY = '<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 6.3v7.4l6-3.7z" fill="currentColor"/></svg>';
+const ICON_DRAWING = '<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="m4.5 14 4-4.5 3 3 2-2 2.5 3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>';
 const ICON_HOLE = '<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="10" cy="10" r="2.3" fill="currentColor"/></svg>';
 
 /**
@@ -168,6 +170,7 @@ export async function createCourseMap(container, options = {}) {
       <button type="button" class="cm-pill cm-fly">${ICON_FLY}Vlucht</button>
       <button type="button" class="cm-pill cm-recenter" hidden>${ICON_HOLE}Hole tonen</button>
     </div>
+    <div class="cm-drawing-wrap" hidden><button type="button" class="cm-pill cm-drawing">${ICON_DRAWING}Tekening</button></div>
     <div class="cm-skip" hidden>Tik om over te slaan</div>
     <div class="cm-attrib">${ATTRIBUTION}</div>`;
   container.appendChild(root);
@@ -182,6 +185,8 @@ export async function createCourseMap(container, options = {}) {
   const on = (target, ev, fn, opt) => { target.addEventListener(ev, fn, opt); cleanups.push(() => target.removeEventListener(ev, fn, opt)); };
 
   if (o.onBack) { const b = $('.cm-back'); b.hidden = false; on(b, 'click', () => o.onBack()); }
+  // Golfero: way back to the club drawing. Outside .cm-actions so it also shows without WebGL/offline.
+  if (o.onDrawing) { root.classList.add('cm-has-drawing'); $('.cm-drawing-wrap').hidden = false; on($('.cm-drawing'), 'click', () => o.onDrawing()); }
 
   function showMessage(title, sub) {
     msg.innerHTML = `<strong>${title}</strong>${sub ? `<span>${sub}</span>` : ''}`;
@@ -405,10 +410,16 @@ export async function createCourseMap(container, options = {}) {
     for (const p of h.line.slice(1, -1)) if (distance(p, g) < distance(from, g)) pts.push(p);
     const W = mapEl.clientWidth, Ht = mapEl.clientHeight, r0 = root.getBoundingClientRect();
     const actions = $('.cm-actions'), bottomEl = actions.hidden ? $('.cm-attrib') : actions;
+    // top of the bottom buttons (with a drawing pill, "Vlucht" sits above it, outside the actions box)
+    const bottomTop = () => {
+      let top = bottomEl.getBoundingClientRect().top;
+      if (!actions.hidden && o.onDrawing) top = Math.min(top, $('.cm-fly').getBoundingClientRect().top);
+      return top;
+    };
     // keep clear of the top card (incl. safe area / offline notice) and the bottom buttons
     const pad = { ...o.padding,
       top: o.padding.top + Math.max(0, $('.cm-top').getBoundingClientRect().bottom - r0.top + 16),
-      bottom: o.padding.bottom + Math.max(0, r0.bottom - bottomEl.getBoundingClientRect().top + 16) };
+      bottom: o.padding.bottom + Math.max(0, r0.bottom - bottomTop() + 16) };
     const box = { x0: pad.left, y0: pad.top, x1: W - pad.right, y1: Ht - pad.bottom };
     const saved = { center: map.getCenter(), zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch() };
     const bbox = () => {

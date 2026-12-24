@@ -6,11 +6,16 @@
 // Course map: satellite tiles and vendor/maplibre/* are handled by js/map/sw-tiles.js
 // (runtime caches that survive app updates). A failure there never breaks the app shell.
 
+// Club hole drawings (img/holes/*) are handled by js/map/sw-holes.js (runtime cache, prefetch on request).
+
 try {
   importScripts('./js/map/sw-tiles.js');
 } catch (e) { /* map caching unavailable; app keeps working */ }
+try {
+  importScripts('./js/map/sw-holes.js');
+} catch (e) { /* drawing caching unavailable; app keeps working */ }
 
-const VERSION = 'golfero-v8';
+const VERSION = 'golfero-v10';
 
 // Required app files: install fails if one of these cannot be fetched.
 const CORE = [
@@ -38,7 +43,9 @@ const CORE = [
   './js/screens/settings.js',
   './js/map/coursemap.js',
   './js/map/coursemap.css',
-  './js/map/cleydael-geo.js'
+  './js/map/cleydael-geo.js',
+  './js/map/clubmap.js',
+  './js/map/clubmap.css'
 ];
 
 // Icons: cached when possible, but never block installation.
@@ -65,18 +72,30 @@ self.addEventListener('activate', event => {
     const keys = await caches.keys();
     const tilePrefix = typeof self.GOLFERO_TILE_CACHE_PREFIX === 'string' ? self.GOLFERO_TILE_CACHE_PREFIX : null;
     const maplibCache = typeof self.GOLFERO_MAPLIB_CACHE === 'string' ? self.GOLFERO_MAPLIB_CACHE : null;
+    const holesCache = typeof self.GOLFERO_HOLES_CACHE === 'string' ? self.GOLFERO_HOLES_CACHE : null;
     const keep = k =>
       k === VERSION ||
       (tilePrefix && k.indexOf(tilePrefix) === 0) || // viewed map tiles survive app updates
-      (maplibCache && k === maplibCache);            // current MapLibre build (older ones are deleted)
+      (maplibCache && k === maplibCache) ||          // current MapLibre build (older ones are deleted)
+      (holesCache && k === holesCache);              // current club drawings (older ones are deleted)
     await Promise.all(keys.filter(k => !keep(k)).map(k => caches.delete(k)));
     await self.clients.claim();
   })());
 });
 
-self.addEventListener('fetch', event => {
-  // Course map first: satellite tiles and MapLibre files (each returns true when handled).
+// Page asks (once per session, after the first club map opened) to cache all hole drawings.
+self.addEventListener('message', event => {
   try {
+    if (event.data === 'golfero-prefetch-holes' && typeof self.golferoPrefetchHoles === 'function') {
+      event.waitUntil(Promise.resolve(self.golferoPrefetchHoles()).catch(() => {}));
+    }
+  } catch (e) { /* ignore */ }
+});
+
+self.addEventListener('fetch', event => {
+  // Course map first: club drawings, satellite tiles and MapLibre files (each returns true when handled).
+  try {
+    if (typeof self.golferoHandleHoleFetch === 'function' && self.golferoHandleHoleFetch(event)) return;
     if (typeof self.golferoHandleTileFetch === 'function' && self.golferoHandleTileFetch(event)) return;
     if (typeof self.golferoHandleMapAssetFetch === 'function' && self.golferoHandleMapAssetFetch(event)) return;
   } catch (e) { /* fall through to normal handling */ }

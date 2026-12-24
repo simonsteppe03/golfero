@@ -14,60 +14,121 @@ import { esc, icon, fmtToPar, fmtDateShort, joinAnd, showDialog, showToast } fro
 import { renderScorecard } from '../scorecard.js';
 
 // ---------------------------------------------------------------------------
-// 3D course map (Cleydael only). A full-screen layer on top of the score screen.
-// Not persisted: after a reload you simply land on the score screen. The score data is
-// never touched by the map. The map module is imported lazily on the first tap.
+// Course map (Cleydael only): a full-screen layer on top of the score screen with either
+// the club's hole drawing (default) or the 3D satellite map; the user can switch between them.
+// Exactly one map is alive at a time. Not persisted: after a reload you simply land on the
+// score screen. The score data is never touched. Map modules are imported lazily on first use.
 
 const MAP_COURSE_ID = 'cleydael';
-let openMap = null; // { layer, promise } while a map is opening or open
+let mapSession = null;           // { layer, hole, current: Promise<map>|null, busy } while open
+// Last chosen map view ('drawing' | 'satellite'), remembered across app restarts (own localStorage key,
+// separate from the game state). Default: the club drawing.
+const MAP_VIEW_KEY = 'golfero.mapView';
+let preferredView = (() => {
+  try { return localStorage.getItem(MAP_VIEW_KEY) === 'satellite' ? 'satellite' : 'drawing'; } catch (e) { return 'drawing'; }
+})();
+function rememberMapView(kind) {
+  preferredView = kind;
+  try { localStorage.setItem(MAP_VIEW_KEY, kind); } catch (e) { /* ignore: in-memory fallback */ }
+}
+let holesPrefetchSent = false;   // ask the service worker once per session to cache all drawings
 
 function canShowMap(round, edit) {
   return !edit && !!round && round.courseId === MAP_COURSE_ID;
 }
 
-async function openCourseMap(holeNumber) {
-  if (openMap) return; // ignore taps while a map is open or opening
-  const layer = document.createElement('div');
-  layer.className = 'map-layer';
-  document.body.appendChild(layer);
-  const entry = { layer, promise: null };
-  openMap = entry;
+function requestHolesPrefetch() {
+  if (holesPrefetchSent) return;
+  holesPrefetchSent = true;
   try {
-    const [mod, geoMod] = await Promise.all([
-      import('../map/coursemap.js'),
-      import('../map/cleydael-geo.js')
-    ]);
-    if (openMap !== entry) return; // closed while loading
+    const c = navigator.serviceWorker && navigator.serviceWorker.controller;
+    if (c) c.postMessage('golfero-prefetch-holes');
+  } catch (e) { /* ignore */ }
+}
+
+/**
+ * Show `kind` in the session's layer: destroys the current map first, then creates the new one.
+ * Resolves true on success (or when the session was closed meanwhile), false on failure.
+ */
+async function showMapView(sess, kind) {
+  if (sess.current) {
+    const old = sess.current;
+    sess.current = null;
+    try { const m = await old; if (m && typeof m.destroy === 'function') m.destroy(); } catch (e) { /* ignore */ }
+  }
+  if (mapSession !== sess) return true; // closed meanwhile (closeCourseMap cleans up)
+  sess.layer.innerHTML = '';
+  try {
     const course = store.getCourse(MAP_COURSE_ID);
-    entry.promise = mod.createCourseMap(layer, {
-      geo: geoMod.CLEYDAEL_GEO,
-      hole: holeNumber,
-      scorecard: course ? course.holes : undefined,
-      gps: true,
-      onBack: () => closeCourseMap()
-    });
-    await entry.promise;
+    const scorecard = course ? course.holes : undefined;
+    if (kind === 'satellite') {
+      const [mod, geoMod] = await Promise.all([import('../map/coursemap.js'), import('../map/cleydael-geo.js')]);
+      if (mapSession !== sess) return true;
+      sess.current = mod.createCourseMap(sess.layer, {
+        geo: geoMod.CLEYDAEL_GEO,
+        hole: sess.hole,
+        scorecard,
+        gps: true,
+        onBack: () => closeCourseMap(),
+        onDrawing: () => switchMapView(sess, 'drawing')
+      });
+    } else {
+      const mod = await import('../map/clubmap.js');
+      if (mapSession !== sess) return true;
+      sess.current = mod.createClubMap(sess.layer, {
+        hole: sess.hole,
+        scorecard,
+        gps: true,
+        onBack: () => closeCourseMap(),
+        onSatellite: () => switchMapView(sess, 'satellite')
+      });
+    }
+    await sess.current;
+    if (mapSession !== sess) return true;
+    rememberMapView(kind);
+    requestHolesPrefetch(); // also when satellite is the remembered view, so drawings work offline too
+    return true;
   } catch (e) {
     console.error(e);
-    if (openMap === entry) {
-      closeCourseMap();
-      showToast('De kaart kon niet laden.');
-    }
+    return false;
   }
 }
 
-/** Close and destroy the map (safe to call any time, also while it is still opening). */
+async function switchMapView(sess, kind) {
+  if (mapSession !== sess || sess.busy) return; // ignore taps while switching
+  sess.busy = true;
+  const ok = await showMapView(sess, kind);
+  sess.busy = false;
+  if (!ok && mapSession === sess) {
+    closeCourseMap();
+    showToast('De kaart kon niet laden.');
+  }
+}
+
+async function openCourseMap(holeNumber) {
+  if (mapSession) return; // ignore taps while a map is open or opening
+  const layer = document.createElement('div');
+  layer.className = 'map-layer';
+  document.body.appendChild(layer);
+  const sess = { layer, hole: holeNumber, current: null, busy: false };
+  mapSession = sess;
+  await switchMapView(sess, preferredView);
+}
+
+/** Close and destroy whichever map is active (safe any time, also while opening or switching). */
 export function closeCourseMap() {
-  const entry = openMap;
-  if (!entry) return;
-  openMap = null;
-  entry.layer.style.display = 'none'; // gone from view immediately
+  const sess = mapSession;
+  if (!sess) return;
+  mapSession = null;
+  sess.layer.style.display = 'none'; // gone from view immediately
+  const p = sess.current;
+  sess.current = null;
   (async () => {
     try {
-      const m = entry.promise ? await entry.promise : null;
+      const m = p ? await p : null;
       if (m && typeof m.destroy === 'function') m.destroy();
     } catch (e) { /* ignore */ }
-    try { entry.layer.remove(); } catch (e) { /* ignore */ }
+    try { sess.layer.remove(); } catch (e) { /* ignore */ }
   })();
 }
 
