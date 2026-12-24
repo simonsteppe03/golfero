@@ -12,7 +12,7 @@
  */
 (function () {
   'use strict';
-  var WORLD3D_VERSION = 'v1';
+  var WORLD3D_VERSION = 'v2';
   var CACHE = 'golfero-world3d-' + WORLD3D_VERSION;
   var BASE = new URL('world3d/', self.location.href).href;
   var running = null;

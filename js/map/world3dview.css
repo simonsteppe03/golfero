@@ -11,3 +11,42 @@
 .w3v-ready .w3v-loading { display: none; }
 .w3v-root .clm-pill:disabled { opacity: .55; }
 .w3v-root .clm-actions { justify-content: space-between; }
+
+/* ---- compact, light distance card (3D only): [Terug] | title / Voor · Hole · Achter ---- */
+.w3v-root .clm-top {
+  display: grid; grid-template-columns: auto 1fr; grid-template-areas: "back title" "back dist" "back origin";
+  column-gap: 10px; align-items: center;
+  left: 8px; right: 8px; top: calc(env(safe-area-inset-top, 0px) + 8px);
+  padding: 7px 10px 7px 7px; border-radius: 16px;
+  background: rgba(246, 242, 233, .80); color: var(--clm-navy);
+  -webkit-backdrop-filter: blur(10px) saturate(1.2); backdrop-filter: blur(10px) saturate(1.2);
+  box-shadow: 0 4px 14px rgba(22, 28, 44, .18);
+  transition: right .25s ease, opacity .25s ease, padding .25s ease;
+}
+.w3v-root .clm-bar { display: contents; }
+.w3v-root .clm-back {
+  grid-area: back; align-self: stretch; min-height: 44px; padding: 0 11px 0 9px; gap: 6px;
+  background: var(--clm-navy); color: var(--clm-ivory); font-size: 17px; border-radius: 12px;
+}
+.w3v-root .clm-back:active { background: #2A3D63; }
+.w3v-root .clm-title { grid-area: title; text-align: center; font-size: 15px; font-weight: 700; color: var(--clm-navy); }
+.w3v-root .clm-dist {
+  grid-area: dist; margin-top: 2px; padding-top: 0; border-top: 0; grid-template-columns: 1fr 1.2fr 1fr;
+  max-height: 70px; overflow: hidden; transition: max-height .25s ease, opacity .2s ease;
+}
+.w3v-root .clm-d { flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 0; }
+.w3v-root .clm-l { font-size: 11px; letter-spacing: .05em; color: #7A5A1E; margin-bottom: 2px; }
+.w3v-root .clm-v { font-size: 25px; color: var(--clm-navy); }
+.w3v-root .clm-dcenter .clm-v { font-size: 30px; }
+.w3v-root.clm-nodist .clm-v { color: rgba(28, 43, 75, .45); }
+.w3v-root .clm-origin { grid-area: origin; margin-top: 0; font-size: 13px; color: var(--clm-muted); display: none; }
+.w3v-root.clm-nodist .clm-origin { display: block; color: var(--clm-navy); font-weight: 600; }
+
+/* ---- during Vlucht: collapse to a small pill top-left; tap to open again ---- */
+.w3v-root.w3v-cardmin .clm-top {
+  grid-template-areas: "back title"; right: calc(100% - 226px); padding: 5px 12px 5px 5px; cursor: pointer;
+}
+.w3v-root.w3v-cardmin .clm-dist, .w3v-root.w3v-cardmin .clm-origin { max-height: 0; opacity: 0; display: none; }
+.w3v-root.w3v-cardmin .w3v-len { display: none; }
+.w3v-root.w3v-cardmin .clm-title { text-align: left; }
+.w3v-root.w3v-cardmin .clm-back { min-height: 40px; font-size: 16px; }

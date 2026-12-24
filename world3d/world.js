@@ -239,15 +239,41 @@ function treeBlocks(x, y, z) {
 }
 
 // ---------------------------------------------------------------- flags + gps marker
+// flags: tall white pole + red flag with darker border, soft light ring on the green; scaled up with distance (never a speck)
+const flags = [];
 {
-  const s = 2.5;
-  const pinGeo = new THREE.CylinderGeometry(0.022 * s, 0.022 * s, 2.15 * s, 6), pinMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
-  const fg = new THREE.PlaneGeometry(0.75 * s, 0.5 * s); fg.translate(0.375 * s, 0, 0);
-  const flagMat = new THREE.MeshLambertMaterial({ color: 0xC99B43, emissive: 0x3a2806, side: THREE.DoubleSide });
+  const P = 12;                                              // pole height (m) at scale 1
+  const pinGeo = new THREE.CylinderGeometry(0.09, 0.09, P, 8); pinGeo.translate(0, P / 2, 0);
+  const pinMat = new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false });
+  const fw = 4.2, fh = 2.7, b = 0.28;
+  const edgeG = new THREE.PlaneGeometry(fw, fh); edgeG.translate(fw / 2, P - fh / 2, 0);
+  const flagG = new THREE.PlaneGeometry(fw - 2 * b, fh - 2 * b); flagG.translate(fw / 2, P - fh / 2, 0.02);
+  const flagG2 = flagG.clone(); flagG2.translate(0, 0, -0.04);
+  const edgeMat = new THREE.MeshBasicMaterial({ color: 0x7a1712, side: THREE.DoubleSide, fog: false });
+  const flagMat = new THREE.MeshBasicMaterial({ color: 0xC8302A, side: THREE.DoubleSide, fog: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  const ringMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+  const ringG = new THREE.RingGeometry(3.2, 4.4, 40); ringG.rotateX(-Math.PI / 2);
+  const holeG = new THREE.CircleGeometry(0.9, 20); holeG.rotateX(-Math.PI / 2);
+  const holeMat = new THREE.MeshBasicMaterial({ color: 0x1a1a1a, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
   for (const h of HO.holes) {
     const [gx, gz] = h.green, gy = heightAt(gx, gz);
-    const pin = new THREE.Mesh(pinGeo, pinMat); pin.position.set(gx, gy + 1.075 * s, gz); scene.add(pin);
-    const f = new THREE.Mesh(fg, flagMat); f.position.set(gx, gy + 1.9 * s, gz); f.rotation.y = 0.9; scene.add(f);
+    const grp = new THREE.Group(); grp.position.set(gx, gy, gz);
+    grp.add(new THREE.Mesh(pinGeo, pinMat));
+    const f = new THREE.Group(); f.add(new THREE.Mesh(edgeG, edgeMat), new THREE.Mesh(flagG, flagMat), new THREE.Mesh(flagG2, flagMat)); grp.add(f);
+    const ring = new THREE.Mesh(ringG, ringMat); ring.position.set(gx, gy + 0.15, gz); ring.renderOrder = 2; scene.add(ring);
+    const hole = new THREE.Mesh(holeG, holeMat); hole.position.set(gx, gy + 0.16, gz); hole.renderOrder = 3; scene.add(hole);
+    scene.add(grp); flags.push({ grp, f, ring, n: h.n });
+  }
+}
+function updateFlags() {
+  for (const o of flags) {
+    const d = camera.position.distanceTo(o.grp.position);
+    const mine = !cur || cur.n === o.n;                    // the selected hole's flag stands out; others stay small
+    const s = mine ? Math.max(1, d / 260) : 0.55;          // keeps ~minimum screen size when far away
+    o.grp.scale.setScalar(s); o.ring.scale.setScalar(mine ? Math.max(1, d / 200) : 0.7);
+    // flag always shown side-on to the camera so it reads as a flag, not a sliver
+    const a = Math.atan2(camera.position.x - o.grp.position.x, camera.position.z - o.grp.position.z);
+    o.f.rotation.y = a + Math.PI / 2 - 0.35;
   }
 }
 const gps = (() => {
@@ -326,6 +352,9 @@ const btn = document.getElementById('fly');
 const setBusy = (b) => btn && btn.classList.toggle('busy', b);
 function stopMotion() { anim = null; inertia = null; if (fly) { fly = null; post({ type: 'flydone' }); setBusy(false); } }
 canvas.addEventListener('contextmenu', e => e.preventDefault());
+// iOS Safari: stop page zoom/scroll stealing two-finger drags
+for (const ev of ['touchstart', 'touchmove']) document.addEventListener(ev, e => { if (e.cancelable && (e.target === canvas || e.touches.length > 1)) e.preventDefault(); }, { passive: false });
+for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(ev, e => e.preventDefault(), { passive: false });
 function twoStart() {
   const [a, b] = [...pts.values()];
   const d = Math.hypot(b.x - a.x, b.y - a.y), an = Math.atan2(b.y - a.y, b.x - a.x), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
@@ -340,7 +369,11 @@ canvas.addEventListener('pointerdown', (e) => {
 });
 canvas.addEventListener('pointermove', (e) => {
   if (!pts.has(e.pointerId) || !gest) return;
-  const p = pts.get(e.pointerId); p.x = e.clientX; p.y = e.clientY;
+  const p = pts.get(e.pointerId);
+  // remember each finger's latest movement: pointermove arrives one finger at a time, so tilt must compare across events
+  const mdx = e.clientX - p.x, mdy = e.clientY - p.y;
+  if (Math.abs(mdx) + Math.abs(mdy) > 0.2) { p.mdx = mdx; p.mdy = mdy; p.mt = performance.now(); }
+  p.x = e.clientX; p.y = e.clientY;
   if (gest.mode === 'pan') {
     const g0 = groundAt(gest.last.x, gest.last.y), g1 = groundAt(e.clientX, e.clientY);
     if (g0 && g1) {
@@ -354,18 +387,30 @@ canvas.addEventListener('pointermove', (e) => {
   } else if (gest.mode === 'two' && pts.size >= 2) {
     const [a, b] = [...pts.values()];
     const d = Math.hypot(b.x - a.x, b.y - a.y), ang = Math.atan2(b.y - a.y, b.x - a.x), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
-    const L = gest.last, on = gest.on;
-    let da = ang - gest.a0; da = Math.atan2(Math.sin(da), Math.cos(da));
-    if (!on.zoom && Math.abs(d - gest.d0) > 14) on.zoom = true;
-    if (!on.rot && Math.abs(da) > 0.12) on.rot = true;
-    if (!on.tilt && Math.abs(my - gest.m0.y) > 16 && Math.abs(d - gest.d0) < 24 && Math.abs(da) < 0.15) on.tilt = true;
-    const dyA = a.y - L.ay, dyB = b.y - L.by;
-    const anchor = groundAt(mx, my);
-    if (on.zoom && L.d > 0) rig.dist *= L.d / d;
-    if (on.rot) { let s = ang - L.a; s = Math.atan2(Math.sin(s), Math.cos(s)); rig.yaw += s; }
-    if (on.tilt && dyA * dyB > 0) rig.pitch += (my - L.y) * 0.006;
-    applyRig();
-    if (anchor && (on.zoom || on.rot)) { const now = groundAt(mx, my); if (now) { rig.T.x += anchor.x - now.x; rig.T.z += anchor.z - now.z; applyRig(); } }
+    const L = gest.last;
+    // per-frame classification: both fingers moving the same vertical way (and not spreading/turning much) = tilt
+    const dd = d - L.d;
+    let s = ang - L.a; s = Math.atan2(Math.sin(s), Math.cos(s));
+    const nowT = performance.now(), fresh = (q) => q.mt && nowT - q.mt < 120;
+    const ya = a.mdy || 0, yb = b.mdy || 0, xa = a.mdx || 0, xb = b.mdx || 0;
+    const tilt = fresh(a) && fresh(b) && ya * yb > 0 &&
+      Math.abs(ya - yb) < 0.7 * Math.max(Math.abs(ya), Math.abs(yb)) &&     // similar vertical speed
+      Math.abs(xa) + Math.abs(xb) < 0.8 * (Math.abs(ya) + Math.abs(yb));      // mostly vertical
+    gest.acc = gest.acc || { d: 0, s: 0 };
+    const mover = e.pointerId === [...pts.keys()][0] ? a : b, other = mover === a ? b : a;
+    const waitOther = !tilt && !fresh(other) && Math.abs(mover.mdy || 0) > 1.5 * Math.abs(mover.mdx || 0);
+    if (waitOther) { /* first finger of a possible two-finger vertical drag: wait for the other one */ }
+    else if (tilt) {
+      rig.pitch -= (my - L.y) * 0.007;               // fingers up -> steeper (top-down), down -> flatter
+      applyRig();
+    } else {
+      gest.acc.d += Math.abs(dd); gest.acc.s += Math.abs(s);
+      const anchor = groundAt(mx, my);
+      if (gest.acc.d > 6 && L.d > 0) rig.dist *= L.d / d;
+      if (gest.acc.s > 0.05) rig.yaw += s;
+      applyRig();
+      if (anchor) { const now = groundAt(mx, my); if (now) { rig.T.x += anchor.x - now.x; rig.T.z += anchor.z - now.z; applyRig(); } }
+    }
     gest.last = { d, a: ang, x: mx, y: my, ay: a.y, by: b.y };
   }
 });
@@ -496,7 +541,7 @@ function frame(now) {
     if (Math.hypot(inertia.vx, inertia.vz) < 0.002) inertia = null;
   }
   if (needsRender) {
-    updateLOD();
+    updateLOD(); updateFlags();
     const dist = camera.position.distanceTo(rig.T);
     scene.fog.near = 150 + dist * 0.55; scene.fog.far = 700 + dist * 1.45;
     const t0 = performance.now(); renderer.render(scene, camera); stats.lastMs = performance.now() - t0;

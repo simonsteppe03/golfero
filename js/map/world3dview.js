@@ -97,7 +97,9 @@ export async function create3DView(container, options = {}) {
   }
   function renderHud() {
     const h = H(), c = card(h);
-    $('.clm-title').textContent = `Hole ${h.n} · Par ${c?.par ?? h.par} · ${c?.length ?? Math.round(lineLength(playPath(h)))} m`;
+    const t = $('.clm-title'); t.textContent = `Hole ${h.n} · Par ${c?.par ?? h.par}`;
+    const len = document.createElement('span'); len.className = 'w3v-len';
+    len.textContent = ` · ${c?.length ?? Math.round(lineLength(playPath(h)))} m`; t.appendChild(len);
     const d = getDistances();
     $('.clm-dfront .clm-v').textContent = d.front ?? DASH;
     $('.clm-dcenter .clm-v').textContent = d.center ?? DASH;
@@ -128,11 +130,13 @@ export async function create3DView(container, options = {}) {
       sendGps(); if (document.hidden) post({ type: 'pause' });
       o.onReady?.();
     } else if (m.type === 'error') fail(m.message);
-    else if (m.type === 'flydone') { root.classList.remove('w3v-flying'); $('.w3v-fly').disabled = false; }
+    else if (m.type === 'flydone') { root.classList.remove('w3v-flying', 'w3v-cardmin'); $('.w3v-fly').disabled = false; }
   });
   timer = setTimeout(() => { if (!ready) fail('timeout'); }, READY_TIMEOUT_MS);
-  on($('.w3v-fly'), 'click', () => { if (!ready) return; root.classList.add('w3v-flying'); $('.w3v-fly').disabled = true; post({ type: 'fly' }); });
-  on($('.w3v-recenter'), 'click', () => { if (!ready) return; root.classList.remove('w3v-flying'); $('.w3v-fly').disabled = false; post({ type: 'recenter' }); });
+  on($('.w3v-fly'), 'click', () => { if (!ready) return; root.classList.add('w3v-flying', 'w3v-cardmin'); $('.w3v-fly').disabled = true; post({ type: 'fly' }); });
+  on($('.w3v-recenter'), 'click', () => { if (!ready) return; root.classList.remove('w3v-flying', 'w3v-cardmin'); $('.w3v-fly').disabled = false; post({ type: 'recenter' }); });
+  // collapsed card during Vlucht: a tap (not on Terug) opens it again
+  on($('.clm-top'), 'click', (e) => { if (!e.target.closest('.clm-back')) root.classList.remove('w3v-cardmin'); });
   if (o.onBack) { const b = $('.clm-back'); b.hidden = false; on(b, 'click', () => o.onBack()); }
 
   // ---- GPS ----
@@ -159,7 +163,7 @@ export async function create3DView(container, options = {}) {
   function showHole(n) {
     if (destroyed) return;
     holeIdx = Math.max(0, Math.min(geo.holes.length - 1, (n | 0) - 1));
-    renderHud(); root.classList.remove('w3v-flying'); if (ready) $('.w3v-fly').disabled = false;
+    renderHud(); root.classList.remove('w3v-flying', 'w3v-cardmin'); if (ready) $('.w3v-fly').disabled = false;
     post({ type: 'hole', hole: H().n });
   }
   function destroy() {
