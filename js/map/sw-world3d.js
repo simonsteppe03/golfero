@@ -12,7 +12,7 @@
  */
 (function () {
   'use strict';
-  var WORLD3D_VERSION = 'v3';
+  var WORLD3D_VERSION = 'v4';
   var CACHE = 'golfero-world3d-' + WORLD3D_VERSION;
   var BASE = new URL('world3d/', self.location.href).href;
   var running = null;
@@ -26,7 +26,9 @@
     var key = request.url.split('?')[0].split('#')[0];
     var hit = await cache.match(key);
     if (hit) return hit;
-    var res = await fetch(request);
+    // 'no-cache': revalidate with the server so an old copy from the browser's HTTP cache
+    // (GitHub Pages: max-age=600) never ends up in a freshly versioned cache.
+    var res = await fetch(key, { cache: 'no-cache', credentials: 'same-origin' });
     if (res.ok && res.type === 'basic') cache.put(key, res.clone()).catch(function () {});
     return res;
   }
@@ -47,7 +49,7 @@
       for (var i = 0; i < list.length; i++) {
         var url = BASE + list[i];
         if (await cache.match(url)) { r.cached++; continue; }
-        try { var res = await fetch(url); if (res.ok) { await cache.put(url, res); r.fetched++; } else r.failed++; } catch (e) { r.failed++; }
+        try { var res = await fetch(url, { cache: 'no-cache' }); if (res.ok) { await cache.put(url, res); r.fetched++; } else r.failed++; } catch (e) { r.failed++; }
       }
       return r;
     })().finally(function () { running = null; });
