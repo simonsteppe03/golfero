@@ -1,6 +1,7 @@
 // screens/measure.js — distance measuring with two GPS points.
 // The start point is stored in state.measure, so screen-off / app switch / app kill is fine.
-// View: { name: 'measure', busy, result: { meters, accuracy } | null, error }
+// View: { name: 'measure', fromRoundId?, busy, result: { meters, accuracy } | null, error }
+//   fromRoundId: set when opened from the score screen menu -> back button "Terug naar hole N".
 
 import * as store from '../store.js';
 import { esc, icon, fmtTime, fmtNum } from '../ui.js';
@@ -21,6 +22,16 @@ export function gpsErrorText(code) {
     default:
       return 'Geen GPS-signaal gevonden. Probeer het opnieuw, liefst in open veld.';
   }
+}
+
+/**
+ * The running round this screen was opened from (view.fromRoundId, in memory only), or null.
+ * Null when opened from home, or when that round is no longer running.
+ */
+function originRound(v) {
+  if (!v || !v.fromRoundId) return null;
+  const r = store.getActiveRound();
+  return r && r.id === v.fromRoundId ? r : null;
 }
 
 /** Current start point, or null. Clears an expired one. */
@@ -66,10 +77,13 @@ export function render(ctx) {
       </div>`;
   }
 
+  const round = originRound(v);
+  const backLabel = round ? `Terug naar hole ${round.holes[round.current] ? round.holes[round.current].n : 1}` : 'Terug';
+
   return `
     <div class="screen">
       <header class="topbar">
-        <button class="back-btn" data-action="back">${icon('chevronLeft')}<span>Terug</span></button>
+        <button class="back-btn" data-action="back">${icon('chevronLeft')}<span>${esc(backLabel)}</span></button>
       </header>
       <h1 class="page-title">Meten</h1>
       <p class="lead">Leg je startpunt vast, wandel naar je bal en meet.</p>
@@ -111,7 +125,12 @@ async function locate(ctx, kind) {
 }
 
 export const actions = {
-  back: ctx => ctx.go({ name: 'home' }),
+  back: ctx => {
+    // Opened from a running round: back to the score screen (round.current = same hole).
+    const round = originRound(ctx.view);
+    if (round) ctx.go({ name: 'score', roundId: round.id, edit: false });
+    else ctx.go({ name: 'home' });
+  },
   'set-start': ctx => locate(ctx, 'start'),
   'measure-now': ctx => locate(ctx, 'measure'),
   'new-start': ctx => {

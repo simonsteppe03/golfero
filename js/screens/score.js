@@ -170,7 +170,7 @@ function renderScore(ctx) {
           <p class="hole-n">Hole ${hole.n}</p>
           <button class="hole-par" data-action="par">${esc(parLine)}${icon('chevronDown')}</button>
         </div>
-        <span></span>
+        <span class="score-top-slot" aria-hidden="true"></span>
         ${edit ? `<p class="hole-edit">Aanpassen · ${esc(fmtDateShort(round.startedAt))}</p>` : ''}
       </header>
       <p class="standing">${esc(standingText(round, idx))}</p>
@@ -299,6 +299,7 @@ export const actions = {
         ]
       : [
           { label: 'Scorekaart', value: 'card' },
+          { label: 'Meten', value: 'measure' },
           { label: 'Ronde stoppen', value: 'stop' },
           { label: 'Naar start', value: 'home' }
         ];
@@ -306,6 +307,9 @@ export const actions = {
     const choice = await showDialog({ buttons });
     if (choice === 'card') {
       ctx.go({ name: 'card', roundId: s.round.id, edit: s.edit, hole: ctx.view.hole });
+    } else if (choice === 'measure') {
+      // Measure screen remembers the round (in memory only) for its "Terug naar hole N" button.
+      ctx.go({ name: 'measure', fromRoundId: s.round.id });
     } else if (choice === 'home') {
       ctx.go({ name: 'home' });
     } else if (choice === 'save') {
