@@ -480,6 +480,25 @@ input, select, textarea { font: inherit; font-size: max(16px, 1rem); }
   align-items: center;
   justify-content: flex-end;
 }
+/* "Kaart" button: same look as "Menu", small map icon beside the label, right-aligned. */
+.score-top-slot .map-btn {
+  width: 100%;
+  justify-content: flex-end;
+  gap: 4px;
+  padding: 0;
+  text-align: right;
+}
+.score-top-slot .map-btn svg { width: 18px; height: 18px; }
+
+/* Full-screen layer for the course map: above the app and the score bottom bar,
+   below dialogs (100) and the toast (200). */
+.map-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: var(--bg);
+}
+
 .hole-title { grid-column: 2; grid-row: 1; min-width: 0; text-align: center; display: flex; flex-direction: column; align-items: center; }
 .hole-edit {
   grid-column: 2;

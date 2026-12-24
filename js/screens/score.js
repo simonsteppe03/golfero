@@ -10,8 +10,69 @@
 
 import * as store from '../store.js';
 import * as stats from '../stats.js';
-import { esc, icon, fmtToPar, fmtDateShort, joinAnd, showDialog } from '../ui.js';
+import { esc, icon, fmtToPar, fmtDateShort, joinAnd, showDialog, showToast } from '../ui.js';
 import { renderScorecard } from '../scorecard.js';
+
+// ---------------------------------------------------------------------------
+// 3D course map (Cleydael only). A full-screen layer on top of the score screen.
+// Not persisted: after a reload you simply land on the score screen. The score data is
+// never touched by the map. The map module is imported lazily on the first tap.
+
+const MAP_COURSE_ID = 'cleydael';
+let openMap = null; // { layer, promise } while a map is opening or open
+
+function canShowMap(round, edit) {
+  return !edit && !!round && round.courseId === MAP_COURSE_ID;
+}
+
+async function openCourseMap(holeNumber) {
+  if (openMap) return; // ignore taps while a map is open or opening
+  const layer = document.createElement('div');
+  layer.className = 'map-layer';
+  document.body.appendChild(layer);
+  const entry = { layer, promise: null };
+  openMap = entry;
+  try {
+    const [mod, geoMod] = await Promise.all([
+      import('../map/coursemap.js'),
+      import('../map/cleydael-geo.js')
+    ]);
+    if (openMap !== entry) return; // closed while loading
+    const course = store.getCourse(MAP_COURSE_ID);
+    entry.promise = mod.createCourseMap(layer, {
+      geo: geoMod.CLEYDAEL_GEO,
+      hole: holeNumber,
+      scorecard: course ? course.holes : undefined,
+      gps: true,
+      onBack: () => closeCourseMap()
+    });
+    await entry.promise;
+  } catch (e) {
+    console.error(e);
+    if (openMap === entry) {
+      closeCourseMap();
+      showToast('De kaart kon niet laden.');
+    }
+  }
+}
+
+/** Close and destroy the map (safe to call any time, also while it is still opening). */
+export function closeCourseMap() {
+  const entry = openMap;
+  if (!entry) return;
+  openMap = null;
+  entry.layer.style.display = 'none'; // gone from view immediately
+  (async () => {
+    try {
+      const m = entry.promise ? await entry.promise : null;
+      if (m && typeof m.destroy === 'function') m.destroy();
+    } catch (e) { /* ignore */ }
+    try { entry.layer.remove(); } catch (e) { /* ignore */ }
+  })();
+}
+
+// Never keep a hidden map alive (iOS WebGL memory).
+window.addEventListener('pagehide', closeCourseMap);
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -170,7 +231,9 @@ function renderScore(ctx) {
           <p class="hole-n">Hole ${hole.n}</p>
           <button class="hole-par" data-action="par">${esc(parLine)}${icon('chevronDown')}</button>
         </div>
-        <span class="score-top-slot" aria-hidden="true"></span>
+        ${canShowMap(round, edit)
+          ? `<span class="score-top-slot"><button class="text-btn map-btn" data-action="map">${icon('map')}<span>Kaart</span></button></span>`
+          : `<span class="score-top-slot" aria-hidden="true"></span>`}
         ${edit ? `<p class="hole-edit">Aanpassen · ${esc(fmtDateShort(round.startedAt))}</p>` : ''}
       </header>
       <p class="standing">${esc(standingText(round, idx))}</p>
@@ -287,6 +350,12 @@ export const actions = {
     }
     store.save();
     ctx.rerender();
+  },
+
+  map: ctx => {
+    const s = resolve(ctx);
+    if (!s || !canShowMap(s.round, s.edit)) return;
+    openCourseMap(s.round.holes[s.idx].n);
   },
 
   menu: async ctx => {

@@ -3,8 +3,14 @@
 // (stale-while-revalidate) so a new version is used the next time the app opens.
 // Other domains (weather API) are not handled here. The page is never reloaded.
 // Bump VERSION to force a full fresh precache.
+// Course map: satellite tiles and vendor/maplibre/* are handled by js/map/sw-tiles.js
+// (runtime caches that survive app updates). A failure there never breaks the app shell.
 
-const VERSION = 'golfero-v6';
+try {
+  importScripts('./js/map/sw-tiles.js');
+} catch (e) { /* map caching unavailable; app keeps working */ }
+
+const VERSION = 'golfero-v7';
 
 // Required app files: install fails if one of these cannot be fetched.
 const CORE = [
@@ -29,7 +35,10 @@ const CORE = [
   './js/screens/rounds.js',
   './js/screens/records.js',
   './js/screens/measure.js',
-  './js/screens/settings.js'
+  './js/screens/settings.js',
+  './js/map/coursemap.js',
+  './js/map/coursemap.css',
+  './js/map/cleydael-geo.js'
 ];
 
 // Icons: cached when possible, but never block installation.
@@ -54,12 +63,24 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
-    await Promise.all(keys.filter(k => k !== VERSION).map(k => caches.delete(k)));
+    const tilePrefix = typeof self.GOLFERO_TILE_CACHE_PREFIX === 'string' ? self.GOLFERO_TILE_CACHE_PREFIX : null;
+    const maplibCache = typeof self.GOLFERO_MAPLIB_CACHE === 'string' ? self.GOLFERO_MAPLIB_CACHE : null;
+    const keep = k =>
+      k === VERSION ||
+      (tilePrefix && k.indexOf(tilePrefix) === 0) || // viewed map tiles survive app updates
+      (maplibCache && k === maplibCache);            // current MapLibre build (older ones are deleted)
+    await Promise.all(keys.filter(k => !keep(k)).map(k => caches.delete(k)));
     await self.clients.claim();
   })());
 });
 
 self.addEventListener('fetch', event => {
+  // Course map first: satellite tiles and MapLibre files (each returns true when handled).
+  try {
+    if (typeof self.golferoHandleTileFetch === 'function' && self.golferoHandleTileFetch(event)) return;
+    if (typeof self.golferoHandleMapAssetFetch === 'function' && self.golferoHandleMapAssetFetch(event)) return;
+  } catch (e) { /* fall through to normal handling */ }
+
   const req = event.request;
   if (req.method !== 'GET') return;
   let url;

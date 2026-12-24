@@ -1,0 +1,121 @@
+/* coursemap.css — overlay styling for coursemap.js (palette "Clubhuis": navy / ivory / brass).
+   Loaded automatically by coursemap.js; all selectors are prefixed .cm- to avoid clashes with app.css. */
+.cm-root {
+  --cm-navy: #1C2B4B; --cm-ivory: #F6F2E9; --cm-brass-light: #D9B76E; --cm-ink: #161C2C; --cm-muted: #5E6472;
+  position: absolute; inset: 0; overflow: hidden; background: #3A4F36;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+  -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
+  touch-action: none;
+}
+.cm-root > .cm-map, .cm-root > .cm-map.maplibregl-map { position: absolute; inset: 0; }
+.cm-map .maplibregl-canvas { outline: none; }
+.cm-root button { font-family: inherit; line-height: 1.2; margin: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+
+/* top card: back + title + distances */
+.cm-top {
+  position: absolute; z-index: 3; left: 10px; right: 10px;
+  top: calc(env(safe-area-inset-top, 0px) + 10px);
+  background: rgba(28, 43, 75, .95); color: var(--cm-ivory);
+  border-radius: 18px; padding: 10px 12px;
+  box-shadow: 0 10px 30px rgba(22, 28, 44, .35);
+}
+.cm-bar { display: flex; align-items: center; gap: 12px; min-height: 48px; }
+.cm-back {
+  flex: none; display: inline-flex; align-items: center; gap: 8px;
+  min-height: 48px; padding: 0 16px 0 13px; border: 0; border-radius: 14px;
+  background: var(--cm-ivory); color: var(--cm-navy); font-size: 18px; font-weight: 700;
+}
+.cm-back:active { background: #E6DFCF; }
+.cm-back[hidden] { display: none; }
+.cm-title {
+  flex: 1; min-width: 0; text-align: right; font-size: 18px; font-weight: 700; letter-spacing: -.005em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.cm-dist {
+  display: grid; grid-template-columns: 1fr 1.35fr 1fr; align-items: end;
+  margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(246, 242, 233, .14);
+}
+.cm-d { display: flex; flex-direction: column; align-items: center; line-height: 1; }
+.cm-l { font-size: 14px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--cm-brass-light); margin-bottom: 6px; }
+.cm-v { font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.cm-dcenter .cm-v { font-size: 54px; }
+.cm-dfront, .cm-dback { padding-bottom: 4px; }
+.cm-nodist .cm-v { color: rgba(246, 242, 233, .6); }
+.cm-origin { margin-top: 8px; text-align: center; font-size: 16px; color: rgba(246, 242, 233, .82); }
+.cm-nodist .cm-origin { color: var(--cm-ivory); font-weight: 600; }
+.cm-net {
+  margin: 8px -4px 0; padding: 8px 10px; border-radius: 10px; text-align: center;
+  background: var(--cm-ivory); color: var(--cm-navy); font-size: 15px; line-height: 1.25;
+}
+.cm-net b { display: block; font-size: 17px; font-weight: 700; }
+.cm-net[hidden] { display: none; }
+
+/* bottom buttons: "Vlucht" (left) and "Hole tonen" (right) */
+.cm-actions {
+  position: absolute; z-index: 3; left: 10px; right: 10px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 30px);
+  display: flex; justify-content: space-between; align-items: flex-end; gap: 10px;
+  pointer-events: none;
+}
+.cm-actions[hidden], .cm-flying .cm-actions { display: none; }
+.cm-pill {
+  pointer-events: auto; display: inline-flex; align-items: center; gap: 8px;
+  min-height: 48px; padding: 0 18px 0 14px; border: 0; border-radius: 999px;
+  background: rgba(246, 242, 233, .97); color: var(--cm-navy); font-size: 17px; font-weight: 700;
+  box-shadow: 0 6px 18px rgba(22, 28, 44, .35);
+}
+.cm-pill svg { flex: none; }
+.cm-pill:active { background: #E6DFCF; }
+.cm-pill[hidden] { display: none; }
+.cm-recenter { margin-left: auto; }
+
+.cm-skip {
+  position: absolute; z-index: 3; left: 50%; transform: translateX(-50%);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 34px);
+  background: rgba(22, 28, 44, .75); color: var(--cm-ivory); font-size: 16px; font-weight: 600;
+  padding: 11px 18px; border-radius: 999px; pointer-events: none; white-space: nowrap;
+}
+.cm-skip[hidden] { display: none; }
+
+/* markers */
+.cm-marker { pointer-events: none; }
+.cm-tee {
+  width: 26px; height: 26px; border-radius: 50%; background: var(--cm-navy);
+  border: 3px solid var(--cm-ivory); box-shadow: 0 2px 6px rgba(0, 0, 0, .45);
+  display: grid; place-items: center;
+}
+.cm-tee i { width: 10px; height: 10px; border-radius: 50%; box-shadow: 0 0 0 1px rgba(0, 0, 0, .35); }
+.cm-flag svg { display: block; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .45)); }
+.cm-flag { margin-left: -5px; margin-bottom: -2px; }
+.cm-player { width: 24px; height: 24px; position: relative; }
+.cm-player i {
+  position: absolute; inset: 0; border-radius: 50%; background: #2F80ED;
+  border: 4px solid #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, .5);
+}
+.cm-player::before {
+  content: ""; position: absolute; inset: -10px; border-radius: 50%;
+  background: rgba(47, 128, 237, .35); animation: cm-pulse 2.4s ease-out infinite;
+}
+@keyframes cm-pulse { 0% { transform: scale(.5); opacity: .9; } 100% { transform: scale(1.4); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .cm-player::before { animation: none; opacity: .35; } }
+
+/* fatal messages (no WebGL, MapLibre failed, context lost) */
+.cm-msg {
+  position: absolute; z-index: 4; left: 24px; right: 24px; top: 55%; transform: translateY(-50%);
+  background: var(--cm-ivory); color: var(--cm-ink); border-radius: 16px; padding: 16px 18px;
+  box-shadow: 0 12px 34px rgba(22, 28, 44, .35); text-align: center;
+  display: flex; flex-direction: column; gap: 6px;
+}
+.cm-msg[hidden] { display: none; }
+.cm-msg strong { font-size: 20px; color: var(--cm-navy); }
+.cm-msg span { font-size: 16px; color: var(--cm-muted); line-height: 1.35; }
+.cm-nogl { background: var(--cm-ivory); }
+.cm-nogl .cm-msg { box-shadow: none; border: 1px solid #E5DFD2; background: #fff; }
+.cm-nogl .cm-attrib, .cm-nogl .cm-actions { display: none; }
+
+.cm-attrib {
+  position: absolute; z-index: 2; right: 6px; bottom: calc(env(safe-area-inset-bottom, 0px) + 4px);
+  max-width: calc(100% - 12px);
+  font-size: 10.5px; line-height: 1.3; color: rgba(246, 242, 233, .92);
+  background: rgba(22, 28, 44, .5); padding: 3px 7px; border-radius: 7px; pointer-events: none;
+}

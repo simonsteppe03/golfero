@@ -39,6 +39,7 @@ const ctx = {
   get view() { return view; },
   /** Navigate to another screen (scrolls to top). */
   go(next) {
+    score.closeCourseMap(); // the map never outlives a screen change
     view = next && SCREENS[next.name] ? next : { name: 'home' };
     render();
     // Soft fade only when changing screens (not on every re-render, e.g. tapping +).
@@ -52,6 +53,7 @@ const ctx = {
   },
   /** Use inside render(): switch to another view instead of rendering this one. */
   redirect(next) {
+    score.closeCourseMap();
     view = next && SCREENS[next.name] ? next : { name: 'home' };
     return null;
   }
