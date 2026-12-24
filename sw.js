@@ -4,7 +4,7 @@
 // Other domains (weather API) are not handled here. The page is never reloaded.
 // Bump VERSION to force a full fresh precache.
 
-const VERSION = 'golfero-v4';
+const VERSION = 'golfero-v5';
 
 // Required app files: install fails if one of these cannot be fetched.
 const CORE = [

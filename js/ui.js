@@ -53,11 +53,9 @@ export function fmtDate(iso) {
 export function fmtDateShort(iso) {
   const d = new Date(iso);
   if (isNaN(d.getTime())) return '';
-  try {
-    return d.toLocaleDateString(LOCALE, { day: 'numeric', month: 'short', year: 'numeric' });
-  } catch (e) {
-    return d.toISOString().slice(0, 10);
-  }
+  // Fixed short month names (nl-BE style), so every browser shows the same: "24 dec. 2026".
+  const M = ['jan.', 'feb.', 'mrt.', 'apr.', 'mei', 'jun.', 'jul.', 'aug.', 'sep.', 'okt.', 'nov.', 'dec.'];
+  return `${d.getDate()} ${M[d.getMonth()]} ${d.getFullYear()}`;
 }
 
 export function fmtTime(ms) {
