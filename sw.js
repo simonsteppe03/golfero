@@ -15,7 +15,7 @@ try {
   importScripts('./js/map/sw-holes.js');
 } catch (e) { /* drawing caching unavailable; app keeps working */ }
 
-const VERSION = 'golfero-v10';
+const VERSION = 'golfero-v11';
 
 // Required app files: install fails if one of these cannot be fetched.
 const CORE = [

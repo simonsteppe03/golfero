@@ -95,9 +95,19 @@ async function showMapView(sess, kind) {
 }
 
 async function switchMapView(sess, kind) {
-  if (mapSession !== sess || sess.busy) return; // ignore taps while switching
+  if (mapSession !== sess) return;
+  if (sess.busy) { sess.pending = kind; return; } // remember the tap; applied when the current switch ends
   sess.busy = true;
-  const ok = await showMapView(sess, kind);
+  let ok = await showMapView(sess, kind);
+  if (ok) sess.kind = kind;
+  // A view requested while we were switching (e.g. "Tekening" tapped on a slow phone): apply it now.
+  while (ok && mapSession === sess && sess.pending && sess.pending !== sess.kind) {
+    const next = sess.pending;
+    sess.pending = null;
+    ok = await showMapView(sess, next);
+    if (ok) sess.kind = next;
+  }
+  sess.pending = null;
   sess.busy = false;
   if (!ok && mapSession === sess) {
     closeCourseMap();
