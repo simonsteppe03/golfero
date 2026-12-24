@@ -528,7 +528,7 @@ document.addEventListener('visibilitychange', () => setPaused(document.hidden));
 const stats = { lastMs: 0, calls: 0, tris: 0 };
 function frame(now) {
   rafId = 0; if (paused) return;
-  if (fly) { const t = (now - fly.s) / fly.dur; flyAt(t); if (t >= 1) { rigFrom(camera.position, rig.T); fly = null; setBusy(false); post({ type: 'flydone' }); } }
+  if (fly) { const t = (now - fly.s) / fly.dur; flyAt(t); if (t >= 1) { rigFrom(camera.position, rig.T); fly = null; setBusy(false); post({ type: 'flydone' }); if (cur) goTo(teeView(cur)); } }
   else if (anim) {
     const t = Math.min(1, (now - anim.s) / anim.dur), e = ease(t);
     const p = anim.p0.clone().lerp(anim.p1, e), tg = anim.t0.clone().lerp(anim.t1, e);

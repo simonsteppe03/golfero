@@ -167,9 +167,10 @@ async function openCourseMap(holeNumber) {
   if (mapSession) return;
   const layer = document.createElement('div');
   layer.className = 'map-layer';
-  layer.innerHTML = '<div class="map-stage"></div><div class="map-switch" role="group" aria-label="Kaartweergave">' +
-    MAP_VIEWS.filter(([k]) => k !== '3d' || webglOk).map(([k, label]) =>
-      `<button type="button" data-view="${k}" aria-pressed="false">${label}</button>`).join('') + '</div>';
+  // Only the 3D map is offered (user's choice); the drawing stays as a silent fallback when 3D cannot run.
+  // The view switch is no longer shown.
+  layer.classList.add('no-switch');
+  layer.innerHTML = '<div class="map-stage"></div><div class="map-switch" hidden></div>';
   document.body.appendChild(layer);
   const sess = { layer, stage: layer.querySelector('.map-stage'), switchEl: layer.querySelector('.map-switch'), hole: holeNumber, current: null, busy: false };
   sess.switchEl.addEventListener('click', (e) => {
@@ -177,7 +178,7 @@ async function openCourseMap(holeNumber) {
     if (b) switchMapView(sess, b.dataset.view);
   });
   mapSession = sess;
-  await switchMapView(sess, preferredView);
+  await switchMapView(sess, webglOk ? '3d' : 'drawing');
 }
 
 /** Close and destroy whichever map is active (safe any time, also while opening or switching). */

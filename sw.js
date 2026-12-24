@@ -19,7 +19,7 @@ try {
   importScripts('./js/map/sw-world3d.js');
 } catch (e) { /* 3D caching unavailable; app keeps working */ }
 
-const VERSION = 'golfero-v14';
+const VERSION = 'golfero-v15';
 
 // Required app files: install fails if one of these cannot be fetched.
 const CORE = [
