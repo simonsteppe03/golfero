@@ -157,7 +157,7 @@ export async function createCourseMap(container, options = {}) {
       </div>
       <div class="cm-dist">
         <div class="cm-d cm-dfront"><span class="cm-l">Voor</span><span class="cm-v">${DASH}</span></div>
-        <div class="cm-d cm-dcenter"><span class="cm-l">Midden</span><span class="cm-v">${DASH}</span></div>
+        <div class="cm-d cm-dcenter"><span class="cm-l">Hole</span><span class="cm-v">${DASH}</span></div>
         <div class="cm-d cm-dback"><span class="cm-l">Achter</span><span class="cm-v">${DASH}</span></div>
       </div>
       <div class="cm-origin"></div>

@@ -10,7 +10,7 @@ try {
   importScripts('./js/map/sw-tiles.js');
 } catch (e) { /* map caching unavailable; app keeps working */ }
 
-const VERSION = 'golfero-v7';
+const VERSION = 'golfero-v8';
 
 // Required app files: install fails if one of these cannot be fetched.
 const CORE = [
